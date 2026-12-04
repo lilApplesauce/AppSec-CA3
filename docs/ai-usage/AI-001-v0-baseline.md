@@ -4,10 +4,10 @@
 |---|---|
 | Tool / model | Claude (Opus 5.5), claude.ai |
 | Date | 03 Dec 2026 |
-| Used by | [name] |
+| Used by | Kenert Salm |
 | Phase / version | v0: AI-developed baseline |
 | Purpose | Generate the functional online store application (features only, no dedicated security hardening) |
-| Affected code / commits | All application files in the initial v0 commit: [commit hash] |
+| Affected code / commits | All application files in the initial v0 commit: bb48589 |
 
 ## Prompt (representative)
 
@@ -32,7 +32,7 @@ environment. This is an AI claim and is not evidence until reproduced by the gro
 
 ## Independently checked by the group
 
-- [ ] App installs and runs on our machines (`pip install -r requirements.txt`, `flask --app run seed`, `python run.py`)
-- [ ] Each role's features work as listed in the README
+- [x] App installs and runs on our machines (`pip install -r requirements.txt`, `flask --app run seed`, `python run.py`)
+- [x] Each role's features work as listed in the README
 - [ ] Code reviewed by: [names]
 - [ ] Notes: [anything that differed from the AI's description]
