@@ -6,9 +6,14 @@
 # Dependencies
 node_modules/
 venv/
+.venv/
 __pycache__/
 
 # Logs and OS files
 *.log
 .DS_Store
 Thumbs.db
+
+# Flask database (local, synthetic data)
+instance/
+*.db

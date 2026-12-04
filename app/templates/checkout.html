@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Checkout</h2>
+<ul>{% for it in items %}<li>{{ it.quantity }} × {{ it.product['name'] }} — {{ it.line_total|money }}</li>{% endfor %}</ul>
+<p class="fw-bold">Total: {{ total|money }}</p>
+<form method="post">
+  <label class="form-label">Shipping address</label>
+  <textarea class="form-control mb-3" name="shipping_address" rows="3"></textarea>
+  <p class="text-muted small">Payment is simulated. Do not enter real card details.</p>
+  <button class="btn btn-success">Place order and pay</button>
+</form>
+{% endblock %}

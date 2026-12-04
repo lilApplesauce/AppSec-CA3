@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage orders</h2>
+<table class="table">
+  <tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th></tr>
+  {% for o in orders %}
+  <tr><td><a href="{{ url_for('orders.detail', order_id=o['id']) }}">#{{ o['id'] }}</a></td>
+      <td>{{ o['username'] }}</td><td>{{ o['created_at'] }}</td><td>{{ o['total_cents']|money }}</td>
+      <td>
+        <form class="d-flex gap-2" method="post" action="{{ url_for('staff.update_status', order_id=o['id']) }}">
+          <select class="form-select form-select-sm" name="status">
+            {% for s in statuses %}<option {% if s == o['status'] %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-sm btn-outline-primary">Update</button>
+        </form>
+      </td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ product['name'] }}</h2>
+<p class="text-muted">{{ product['category'] }} · {{ product['stock'] }} in stock</p>
+<p>{{ product['description'] }}</p>
+<p class="fs-4 fw-bold">{{ product['price_cents']|money }}</p>
+<form class="row g-2 mb-4" method="post" action="{{ url_for('cart.add', product_id=product['id']) }}">
+  <div class="col-auto"><input class="form-control" type="number" name="quantity" value="1" min="1"></div>
+  <div class="col-auto"><button class="btn btn-success">Add to cart</button></div>
+</form>
+<h4>Reviews</h4>
+{% for r in reviews %}
+  <div class="card mb-2"><div class="card-body">
+    <strong>{{ r['username'] }}</strong> · {{ r['rating'] }}/5
+    <p class="mb-1">{{ r['comment'] }}</p>
+    {% if g.user and g.user['id'] == r['user_id'] %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('shop.edit_review', review_id=r['id']) }}">Edit</a>
+      <form class="d-inline" method="post" action="{{ url_for('shop.delete_review', review_id=r['id']) }}">
+        <button class="btn btn-sm btn-outline-danger">Delete</button>
+      </form>
+    {% endif %}
+  </div></div>
+{% else %}
+  <p>No reviews yet.</p>
+{% endfor %}
+{% if g.user %}
+<h5 class="mt-4">Write a review</h5>
+<form method="post" action="{{ url_for('shop.add_review', product_id=product['id']) }}">
+  <select class="form-select mb-2" name="rating">{% for i in range(5, 0, -1) %}<option>{{ i }}</option>{% endfor %}</select>
+  <textarea class="form-control mb-2" name="comment" rows="3" placeholder="Your review"></textarea>
+  <button class="btn btn-primary">Post review</button>
+</form>
+{% else %}
+<p><a href="{{ url_for('auth.login', next=request.path) }}">Log in</a> to write a review.</p>
+{% endif %}
+{% endblock %}

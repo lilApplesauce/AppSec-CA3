@@ -1,0 +1,51 @@
+from flask import Blueprint, flash, g, redirect, render_template, url_for, abort
+from .auth import login_required
+from .db import get_db
+
+bp = Blueprint("orders", __name__, url_prefix="/orders")
+
+
+@bp.route("/")
+@login_required
+def my_orders():
+    orders = get_db().execute(
+        "SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC", (g.user["id"],)
+    ).fetchall()
+    return render_template("orders.html", orders=orders)
+
+
+def _get_order(order_id):
+    db = get_db()
+    order = db.execute(
+        "SELECT o.*, u.username FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?", (order_id,)
+    ).fetchone()
+    if order is None:
+        abort(404)
+    return order
+
+
+@bp.route("/<int:order_id>")
+@login_required
+def detail(order_id):
+    order = _get_order(order_id)
+    items = get_db().execute(
+        "SELECT oi.*, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?",
+        (order_id,),
+    ).fetchall()
+    return render_template("order_detail.html", order=order, items=items)
+
+
+@bp.route("/<int:order_id>/cancel", methods=("POST",))
+@login_required
+def cancel(order_id):
+    order = _get_order(order_id)
+    if order["status"] not in ("pending", "paid"):
+        flash("This order can no longer be cancelled.")
+        return redirect(url_for("orders.detail", order_id=order_id))
+    db = get_db()
+    for it in db.execute("SELECT * FROM order_items WHERE order_id = ?", (order_id,)).fetchall():
+        db.execute("UPDATE products SET stock = stock + ? WHERE id = ?", (it["quantity"], it["product_id"]))
+    db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
+    db.commit()
+    flash("Order cancelled.")
+    return redirect(url_for("orders.detail", order_id=order_id))

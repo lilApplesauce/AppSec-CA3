@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage products</h2>
+<a class="btn btn-primary mb-3" href="{{ url_for('staff.new_product') }}">New product</a>
+<table class="table">
+  <tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>
+  {% for p in products %}
+  <tr><td>{{ p['id'] }}</td><td>{{ p['name'] }}</td><td>{{ p['category'] }}</td>
+      <td>{{ p['price_cents']|money }}</td><td>{{ p['stock'] }}</td>
+      <td class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('staff.edit_product', product_id=p['id']) }}">Edit</a>
+        <form method="post" action="{{ url_for('staff.delete_product', product_id=p['id']) }}">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
