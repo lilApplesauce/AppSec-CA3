@@ -1,6 +1,6 @@
 """Synthetic demo data only. No real people, addresses or payment details."""
-from werkzeug.security import generate_password_hash
 from .db import get_db
+from .passwords import hash_password
 
 USERS = [
     ("admin", "admin@store.test", "Admin123!", "admin"),
@@ -24,7 +24,7 @@ def seed():
     db = get_db()
     for u in USERS:
         db.execute("INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)",
-                   (u[0], u[1], generate_password_hash(u[2]), u[3]))
+                   (u[0], u[1], hash_password(u[2]), u[3]))
     for p in PRODUCTS:
         db.execute("INSERT INTO products (name, description, category, price_cents, stock) VALUES (?, ?, ?, ?, ?)", p)
     # alice: order 1, bob: order 2

@@ -16,13 +16,18 @@ Only synthetic data is used. Run locally only.
 python -m venv venv
 # Windows: venv\Scripts\activate    macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env      # Windows: copy .env.example .env
+# put a random value in .env:  SECRET_KEY=<output of: python -c "import secrets; print(secrets.token_hex(32))">
 flask --app run seed      # resets the database and loads synthetic demo data
 python run.py             # http://127.0.0.1:5000
 ```
 
 Run `flask --app run seed` again at any time to reset to a clean state before a test.
+The app refuses to start if `SECRET_KEY` is not set. Set `SESSION_COOKIE_SECURE=true` in `.env` when serving over HTTPS.
 
 ## Demo accounts (synthetic)
+
+Seeded passwords are stored as Argon2id hashes. They predate the 12-character policy, which applies to registration and password changes.
 
 | Username | Password | Role |
 |---|---|---|

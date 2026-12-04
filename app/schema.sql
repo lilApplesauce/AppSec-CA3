@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS login_attempts;
+DROP TABLE IF EXISTS failed_logins;
 DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
@@ -11,6 +13,11 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'staff', 'admin')),
     is_active INTEGER NOT NULL DEFAULT 1,
+    -- SEC-01: lockout end time as Unix epoch seconds; NULL when not locked.
+    locked_until REAL,
+    -- SEC-02: bumped on logout, password change and admin enable/disable;
+    -- a session cookie is only valid while it carries the current value.
+    session_version INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -50,3 +57,19 @@ CREATE TABLE reviews (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP
 );
+
+-- SEC-01: failed logins per account (sliding 15-minute window for lockout).
+CREATE TABLE failed_logins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    failed_at REAL NOT NULL
+);
+CREATE INDEX idx_failed_logins_user ON failed_logins (user_id, failed_at);
+
+-- SEC-01: every login POST per client IP (sliding 15-minute rate limit).
+CREATE TABLE login_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip TEXT NOT NULL,
+    attempted_at REAL NOT NULL
+);
+CREATE INDEX idx_login_attempts_ip ON login_attempts (ip, attempted_at);

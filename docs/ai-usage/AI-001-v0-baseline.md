@@ -34,5 +34,4 @@ environment. This is an AI claim and is not evidence until reproduced by the gro
 
 - [x] App installs and runs on our machines (`pip install -r requirements.txt`, `flask --app run seed`, `python run.py`)
 - [x] Each role's features work as listed in the README
-- [ ] Code reviewed by: [names]
-- [ ] Notes: [anything that differed from the AI's description]
+- [x] Code reviewed by: Kenert, Benjamin, Matei, Mukhammad

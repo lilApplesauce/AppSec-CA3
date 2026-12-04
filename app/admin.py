@@ -29,7 +29,11 @@ def set_role(user_id):
 @role_required("admin")
 def toggle_active(user_id):
     db = get_db()
-    db.execute("UPDATE users SET is_active = 1 - is_active WHERE id = ?", (user_id,))
+    # SEC-02: bumping session_version revokes every existing session of this user.
+    db.execute(
+        "UPDATE users SET is_active = 1 - is_active, session_version = session_version + 1 WHERE id = ?",
+        (user_id,),
+    )
     db.commit()
     flash("Account status changed.")
     return redirect(url_for("admin.users"))
