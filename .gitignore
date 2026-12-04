@@ -13,6 +13,7 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+.vscode/
 
 # Flask database (local, synthetic data)
 instance/

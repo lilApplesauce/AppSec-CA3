@@ -1,12 +1,37 @@
 import os
+from datetime import timedelta
+
+from dotenv import load_dotenv
 from flask import Flask
 
 
+def _env_flag(name):
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def create_app(test_config=None):
+    # SEC-02: SECRET_KEY must come from the environment (or a git-ignored .env file).
+    # There is deliberately no fallback value.
+    load_dotenv()
+    secret_key = os.environ.get("SECRET_KEY", "").strip()
+    if not secret_key:
+        raise RuntimeError(
+            "SECRET_KEY is not set. Copy .env.example to .env and set SECRET_KEY "
+            "(see README). The application will not start without it."
+        )
+
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
-        SECRET_KEY="dev-secret-key",
+        SECRET_KEY=secret_key,
         DATABASE=os.path.join(app.instance_path, "store.db"),
+        # SEC-02: session cookie hardening.
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=_env_flag("SESSION_COOKIE_SECURE"),
+        # SEC-02: timeouts (enforced server-side in auth.load_logged_in_user).
+        SESSION_IDLE_TIMEOUT=timedelta(minutes=15),
+        SESSION_ABSOLUTE_TIMEOUT=timedelta(hours=8),
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=15),
     )
     if test_config:
         app.config.update(test_config)
