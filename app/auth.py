@@ -148,7 +148,7 @@ def _record_failure(db, user_id, now):
         db.execute("UPDATE users SET locked_until = ? WHERE id = ?", (now + LOCKOUT_DURATION, user_id))
         db.execute("DELETE FROM failed_logins WHERE user_id = ?", (user_id,))
         # SEC-08: record the lockout in the audit log.
-        audit("account_locked", user_id)
+        audit("account_lockout", user_id)
 
 
 def _reset_failures(db, user_id):
