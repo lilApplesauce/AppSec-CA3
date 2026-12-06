@@ -28,6 +28,12 @@ def _get_order(order_id):
 @login_required
 def detail(order_id):
     order = _get_order(order_id)
+    #sec-03: Enforce order viewing permissions.
+    if g.user["role"] == "customer":
+        if order["user_id"] != g.user["id"]:
+            abort(404)
+    elif g.user["role"] not in ("staff", "admin"):
+        abort(403)
     items = get_db().execute(
         "SELECT oi.*, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?",
         (order_id,),
@@ -38,7 +44,13 @@ def detail(order_id):
 @bp.route("/<int:order_id>/cancel", methods=("POST",))
 @login_required
 def cancel(order_id):
+    #sec-03: Only customers can cancel orders.
+    if g.user["role"] != "customer":
+        abort(403)
     order = _get_order(order_id)
+    #sec-03: Enforce order ownership.
+    if order["user_id"] != g.user["id"]:
+        abort(404)
     if order["status"] not in ("pending", "paid"):
         flash("This order can no longer be cancelled.")
         return redirect(url_for("orders.detail", order_id=order_id))

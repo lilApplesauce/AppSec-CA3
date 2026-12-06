@@ -19,6 +19,33 @@ def users():
 def set_role(user_id):
     role = request.form.get("role")
     db = get_db()
+    #sec-04: Reject invalid roles.
+    if role not in ROLES:
+        flash("Invalid role selected.")
+        return redirect(url_for("admin.users"))
+
+    #sec-04: Prevent administrator self-demotion.
+    if user_id == g.user["id"] and role != "admin":
+        flash("You cannot remove your own administrator privileges.")
+        return redirect(url_for("admin.users"))
+
+    #sec-04: Protect the last active administrator.
+    target = db.execute(
+        "SELECT * FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+
+    if target is None:
+        flash("User not found.")
+        return redirect(url_for("admin.users"))
+
+    if target["role"] == "admin" and target["is_active"] and role != "admin":
+        count = db.execute(
+            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1"
+        ).fetchone()[0]
+
+        if count <= 1:
+            flash("Cannot remove the last active administrator.")
+            return redirect(url_for("admin.users"))
     db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
     db.commit()
     flash("Role updated.")
@@ -29,6 +56,28 @@ def set_role(user_id):
 @role_required("admin")
 def toggle_active(user_id):
     db = get_db()
+    #sec-04: Prevent administrators disabling their own accounts.
+    if user_id == g.user["id"]:
+        flash("You cannot disable your own account.")
+        return redirect(url_for("admin.users"))
+
+    target = db.execute(
+        "SELECT * FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+
+    if target is None:
+        flash("User not found.")
+        return redirect(url_for("admin.users"))
+
+    #sec-04: Protect the last active administrator.
+    if target["role"] == "admin" and target["is_active"]:
+        count = db.execute(
+            "SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 1"
+        ).fetchone()[0]
+
+        if count <= 1:
+            flash("Cannot disable the last active administrator.")
+            return redirect(url_for("admin.users"))
     db.execute("UPDATE users SET is_active = 1 - is_active WHERE id = ?", (user_id,))
     db.commit()
     flash("Account status changed.")

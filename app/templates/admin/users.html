@@ -6,18 +6,24 @@
   {% for u in users %}
   <tr><td>{{ u['id'] }}</td><td>{{ u['username'] }}</td><td>{{ u['email'] }}</td>
       <td>
+        {% if u['id'] != g.user['id'] %}
         <form class="d-flex gap-2" method="post" action="{{ url_for('admin.set_role', user_id=u['id']) }}">
           <select class="form-select form-select-sm" name="role">
             {% for r in roles %}<option {% if r == u['role'] %}selected{% endif %}>{{ r }}</option>{% endfor %}
           </select>
           <button class="btn btn-sm btn-outline-primary">Save</button>
         </form>
+        {% else %}
+          {{ u['role'] }}
+        {% endif %}
       </td>
       <td>{{ 'Yes' if u['is_active'] else 'No' }}</td>
       <td>
+        {% if u['id'] != g.user['id'] %}
         <form method="post" action="{{ url_for('admin.toggle_active', user_id=u['id']) }}">
           <button class="btn btn-sm btn-outline-warning">{{ 'Disable' if u['is_active'] else 'Enable' }}</button>
         </form>
+        {% endif %}
       </td></tr>
   {% endfor %}
 </table>
