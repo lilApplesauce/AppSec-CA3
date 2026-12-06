@@ -1,5 +1,6 @@
 from flask import Blueprint, flash, g, redirect, render_template, url_for, abort
 from .auth import login_required
+from .audit import audit
 from .db import get_db
 
 bp = Blueprint("orders", __name__, url_prefix="/orders")
@@ -46,6 +47,7 @@ def cancel(order_id):
     for it in db.execute("SELECT * FROM order_items WHERE order_id = ?", (order_id,)).fetchall():
         db.execute("UPDATE products SET stock = stock + ? WHERE id = ?", (it["quantity"], it["product_id"]))
     db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
+    audit("order_cancelled", order_id)
     db.commit()
     flash("Order cancelled.")
     return redirect(url_for("orders.detail", order_id=order_id))

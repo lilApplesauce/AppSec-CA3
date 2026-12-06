@@ -1,5 +1,6 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for, abort
 from .auth import role_required
+from .audit import audit
 from .db import get_db
 
 bp = Blueprint("staff", __name__, url_prefix="/staff")
@@ -73,7 +74,9 @@ def delete_product(product_id):
         flash("This product appears in orders and cannot be deleted. Set its stock to 0 instead.")
     else:
         db.execute("DELETE FROM reviews WHERE product_id = ?", (product_id,))
-        db.execute("DELETE FROM products WHERE id = ?", (product_id,))
+        deleted = db.execute("DELETE FROM products WHERE id = ?", (product_id,))
+        if deleted.rowcount:
+            audit("product_deleted", product_id)
         db.commit()
         flash("Product deleted.")
     return redirect(url_for("staff.products"))
@@ -93,7 +96,9 @@ def orders():
 def update_status(order_id):
     status = request.form.get("status")
     db = get_db()
-    db.execute("UPDATE orders SET status = ? WHERE id = ?", (status, order_id))
+    changed = db.execute("UPDATE orders SET status = ? WHERE id = ? AND status <> ?", (status, order_id, status))
+    if changed.rowcount:
+        audit("order_cancelled" if status == "cancelled" else "order_status_changed", order_id)
     db.commit()
     flash(f"Order #{order_id} updated to {status}.")
     return redirect(url_for("staff.orders"))

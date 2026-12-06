@@ -1,6 +1,7 @@
 import functools
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for, abort
 from werkzeug.security import check_password_hash, generate_password_hash
+from .audit import audit
 from .db import get_db
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -78,8 +79,12 @@ def login():
             session.clear()
             session["user_id"] = user["id"]
             session["cart"] = cart
+            audit("login_success", user["id"], actor=user["id"])
+            get_db().commit()
             next_url = request.args.get("next")
             return redirect(next_url or url_for("shop.index"))
+        audit("login_failure", user["id"] if user is not None else None)
+        get_db().commit()
         flash(error)
     return render_template("login.html")
 
