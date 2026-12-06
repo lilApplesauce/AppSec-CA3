@@ -26,27 +26,35 @@ def view():
     return render_template("cart.html", items=items, total=total)
 
 
+def _set_quantity(product_id, *, add):
+    quantity = request.form.get("quantity", type=int)
+    stock = get_db().execute("SELECT stock FROM products WHERE id = ?", (product_id,)).fetchone()
+    cart = session.get("cart", {}).copy()
+    key = str(product_id)
+    if quantity is None or quantity < 1:
+        flash("Quantity must be a positive integer.")
+        return False
+
+    current = cart.get(key, 0) if add else 0
+    total = current + quantity
+    if stock is None or total < 1 or total > stock["stock"]:
+        flash("Requested quantity is unavailable.")
+        return False
+    cart[key] = total
+    session["cart"] = cart
+    return True
+
+
 @bp.route("/add/<int:product_id>", methods=("POST",))
 def add(product_id):
-    qty = request.form.get("quantity", 1, type=int)
-    cart = session.get("cart", {})
-    key = str(product_id)
-    cart[key] = cart.get(key, 0) + qty
-    session["cart"] = cart
-    flash("Added to cart.")
+    if _set_quantity(product_id, add=True):
+        flash("Added to cart.")
     return redirect(request.referrer or url_for("cart.view"))
 
 
 @bp.route("/update/<int:product_id>", methods=("POST",))
 def update(product_id):
-    qty = request.form.get("quantity", 1, type=int)
-    cart = session.get("cart", {})
-    key = str(product_id)
-    if qty <= 0:
-        cart.pop(key, None)
-    else:
-        cart[key] = qty
-    session["cart"] = cart
+    _set_quantity(product_id, add=False)
     return redirect(url_for("cart.view"))
 
 
@@ -61,33 +69,45 @@ def remove(product_id):
 @bp.route("/checkout", methods=("GET", "POST"))
 @login_required
 def checkout():
-    items, total = _cart_items()
-    if not items:
+    cart = session.get("cart", {})
+    if not cart:
         flash("Your cart is empty.")
         return redirect(url_for("shop.index"))
-    if request.method == "POST":
-        address = request.form.get("shipping_address", "").strip()
-        if not address:
-            flash("Shipping address is required.")
-            return render_template("checkout.html", items=items, total=total)
-        db = get_db()
-        for it in items:
-            if it["quantity"] > it["product"]["stock"]:
-                flash(f"Not enough stock for {it['product']['name']}.")
-                return redirect(url_for("cart.view"))
-        cur = db.execute(
+    if request.method == "GET":
+        items, total = _cart_items()
+        return render_template("checkout.html", items=items, total=total)
+
+    address = request.form.get("shipping_address", "").strip()
+    if not address:
+        flash("Shipping address is required.")
+        items, total = _cart_items()
+        return render_template("checkout.html", items=items, total=total)
+
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        items, total = _cart_items()
+        if len(items) != len(cart) or any(
+            type(item["quantity"]) is not int
+            or not 1 <= item["quantity"] <= item["product"]["stock"]
+            for item in items
+        ):
+            flash("An item is unavailable in the requested quantity.")
+            return redirect(url_for("cart.view"))
+
+        order_id = db.execute(
             "INSERT INTO orders (user_id, status, total_cents, shipping_address) VALUES (?, 'paid', ?, ?)",
             (g.user["id"], total, address),
-        )
-        order_id = cur.lastrowid
-        for it in items:
+        ).lastrowid
+        for item in items:
+            product = item["product"]
+            quantity = item["quantity"]
             db.execute(
                 "INSERT INTO order_items (order_id, product_id, quantity, unit_price_cents) VALUES (?, ?, ?, ?)",
-                (order_id, it["product"]["id"], it["quantity"], it["product"]["price_cents"]),
+                (order_id, product["id"], quantity, product["price_cents"]),
             )
-            db.execute("UPDATE products SET stock = stock - ? WHERE id = ?", (it["quantity"], it["product"]["id"]))
-        db.commit()
-        session["cart"] = {}
-        flash("Payment accepted (simulated). Thank you for your order!")
-        return redirect(url_for("orders.detail", order_id=order_id))
-    return render_template("checkout.html", items=items, total=total)
+            db.execute("UPDATE products SET stock = stock - ? WHERE id = ?", (quantity, product["id"]))
+
+    session["cart"] = {}
+    flash("Payment accepted (simulated). Thank you for your order!")
+    return redirect(url_for("orders.detail", order_id=order_id))

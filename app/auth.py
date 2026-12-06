@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template,
                    request, session, url_for)
 
+from .audit import audit
 from .db import get_db
 from .passwords import (dummy_verify, hash_password, needs_upgrade, validate_new_password,
                         verify_password)
@@ -146,6 +147,8 @@ def _record_failure(db, user_id, now):
     if count >= LOCKOUT_THRESHOLD:
         db.execute("UPDATE users SET locked_until = ? WHERE id = ?", (now + LOCKOUT_DURATION, user_id))
         db.execute("DELETE FROM failed_logins WHERE user_id = ?", (user_id,))
+        # SEC-08: record the lockout in the audit log.
+        audit("account_locked", user_id)
 
 
 def _reset_failures(db, user_id):
@@ -214,6 +217,8 @@ def login():
             ok = True
 
         if not ok:
+            # SEC-08: record the failed login in the audit log.
+            audit("login_failure", user["id"] if user is not None else None)
             db.commit()
             flash(LOGIN_FAILED_MESSAGE)
             return render_template("login.html")
@@ -222,6 +227,8 @@ def login():
         if needs_upgrade(user["password_hash"]):
             db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                        (hash_password(password), user["id"]))
+        # SEC-08: record the successful login in the audit log.
+        audit("login_success", user["id"], actor=user["id"])
         db.commit()
 
         _start_session(user["id"], user["session_version"])

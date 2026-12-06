@@ -1,5 +1,6 @@
 from flask import Blueprint, flash, g, redirect, render_template, url_for, abort
 from .auth import login_required
+from .audit import audit
 from .db import get_db
 
 bp = Blueprint("orders", __name__, url_prefix="/orders")
@@ -41,6 +42,13 @@ def detail(order_id):
     return render_template("order_detail.html", order=order, items=items)
 
 
+def restock_order(db, order_id):
+    for item in db.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,)):
+        db.execute(
+            "UPDATE products SET stock = stock + ? WHERE id = ?", (item["quantity"], item["product_id"])
+        )
+
+
 @bp.route("/<int:order_id>/cancel", methods=("POST",))
 @login_required
 def cancel(order_id):
@@ -51,13 +59,17 @@ def cancel(order_id):
     #sec-03: Enforce order ownership.
     if order["user_id"] != g.user["id"]:
         abort(404)
-    if order["status"] not in ("pending", "paid"):
-        flash("This order can no longer be cancelled.")
-        return redirect(url_for("orders.detail", order_id=order_id))
+
+    #sec-07: re-check the status and restock in one transaction.
     db = get_db()
-    for it in db.execute("SELECT * FROM order_items WHERE order_id = ?", (order_id,)).fetchall():
-        db.execute("UPDATE products SET stock = stock + ? WHERE id = ?", (it["quantity"], it["product_id"]))
-    db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
-    db.commit()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        order = _get_order(order_id)
+        if order["status"] not in ("pending", "paid"):
+            flash("This order can no longer be cancelled.")
+            return redirect(url_for("orders.detail", order_id=order_id))
+        restock_order(db, order_id)
+        db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
+        audit("order_cancelled", order_id)
     flash("Order cancelled.")
     return redirect(url_for("orders.detail", order_id=order_id))
