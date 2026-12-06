@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Security audit{% endblock %}
+{% block content %}
+<h1>Security audit</h1>
+<p>Chain integrity: {{ "valid" if chain_ok else "invalid" }}</p>
+<table class="table">
+  <thead><tr><th>ID</th><th>UTC timestamp</th><th>Actor ID</th><th>IP address</th><th>Action</th><th>Target ID</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.id }}</td><td>{{ row.timestamp }}</td><td>{{ row.actor if row.actor is not none else "Guest" }}</td>
+      <td>{{ row.ip_address }}</td><td>{{ row.action }}</td><td>{{ row.target if row.target is not none else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<h3>Edit review</h3>
+<form method="post">
+  <select class="form-select mb-2" name="rating">
+    {% for i in range(5, 0, -1) %}<option {% if i == review['rating'] %}selected{% endif %}>{{ i }}</option>{% endfor %}
+  </select>
+  <textarea class="form-control mb-2" name="comment" rows="3">{{ review['comment'] }}</textarea>
+  <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
+  <button class="btn btn-primary">Save</button>
+</form>
+{% endblock %}

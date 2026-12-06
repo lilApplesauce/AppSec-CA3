@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="col-md-4">
+<h2>Register</h2>
+<form method="post">
+  <input class="form-control mb-2" name="username" placeholder="Username">
+  <input class="form-control mb-2" type="email" name="email" placeholder="Email">
+  <input class="form-control mb-1" type="password" name="password" placeholder="Password" minlength="12" autocomplete="new-password" required>
+  <div class="form-text mb-2">At least 12 characters. Common passwords are not allowed.</div>
+  <!-- SEC-05: CSRF token -->
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-primary">Create account</button>
+</form>
+</div>
+{% endblock %}
