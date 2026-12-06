@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Your cart</h2>
+{% if items %}
+<table class="table">
+  <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th></th></tr>
+  {% for it in items %}
+  <tr>
+    <td>{{ it.product['name'] }}</td>
+    <td>{{ it.product['price_cents']|money }}</td>
+    <td>
+      <form class="d-flex gap-2" method="post" action="{{ url_for('cart.update', product_id=it.product['id']) }}">
+        <input class="form-control form-control-sm" style="width:80px" type="number" name="quantity" value="{{ it.quantity }}">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
+        <button class="btn btn-sm btn-outline-secondary">Update</button>
+      </form>
+    </td>
+    <td>{{ it.line_total|money }}</td>
+    <td>
+      <form method="post" action="{{ url_for('cart.remove', product_id=it.product['id']) }}">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
+        <button class="btn btn-sm btn-outline-danger">Remove</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  <tr><th colspan="3">Total</th><th>{{ total|money }}</th><th></th></tr>
+</table>
+<a class="btn btn-primary" href="{{ url_for('cart.checkout') }}">Checkout</a>
+{% else %}
+<p>Your cart is empty.</p>
+{% endif %}
+{% endblock %}

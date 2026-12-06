@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<form class="row g-2 mb-4" method="get">
+  <div class="col-md-6"><input class="form-control" name="q" value="{{ q }}" placeholder="Search products"></div>
+  <div class="col-md-3">
+    <select class="form-select" name="category">
+      <option value="">All categories</option>
+      {% for c in categories %}<option {% if c == category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3"><button class="btn btn-primary w-100">Search</button></div>
+</form>
+{% if q %}<p>Results for "{{ q }}"</p>{% endif %}
+<div class="row">
+  {% for p in products %}
+  <div class="col-md-4 mb-3">
+    <div class="card h-100"><div class="card-body">
+      <h5 class="card-title"><a href="{{ url_for('shop.product', product_id=p['id']) }}">{{ p['name'] }}</a></h5>
+      <p class="text-muted small">{{ p['category'] }}</p>
+      <p>{{ p['description'] }}</p>
+      <p class="fw-bold">{{ p['price_cents']|money }}</p>
+      <form method="post" action="{{ url_for('cart.add', product_id=p['id']) }}">
+        <input type="hidden" name="quantity" value="1">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
+        <button class="btn btn-sm btn-success" {% if p['stock'] <= 0 %}disabled{% endif %}>Add to cart</button>
+      </form>
+    </div></div>
+  </div>
+  {% else %}
+  <p>No products found.</p>
+  {% endfor %}
+</div>
+{% endblock %}
