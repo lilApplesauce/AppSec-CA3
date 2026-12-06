@@ -60,6 +60,11 @@ def edit_review(review_id):
     review = db.execute("SELECT * FROM reviews WHERE id = ?", (review_id,)).fetchone()
     if review is None:
         abort(404)
+
+    #sec-04: Enforce review ownership.
+    if review["user_id"] != g.user["id"]:
+        abort(403)
+
     if request.method == "POST":
         rating = request.form.get("rating", type=int)
         comment = request.form.get("comment", "").strip()
@@ -78,6 +83,11 @@ def delete_review(review_id):
     review = db.execute("SELECT * FROM reviews WHERE id = ?", (review_id,)).fetchone()
     if review is None:
         abort(404)
+        
+    #sec-04: Enforce review ownership.
+    if review["user_id"] != g.user["id"]:
+        abort(403)
+
     db.execute("DELETE FROM reviews WHERE id = ?", (review_id,))
     db.commit()
     flash("Review deleted.")
