@@ -1,0 +1,25 @@
+SEC 05
+
+You are helping implement security controls in an existing Flask 3 and SQLite online store using Python, parameterised SQL, Jinja2 and Bootstrap.
+
+Implement ONLY SEC-05 CSRF protection.
+
+Keep all existing features working. Make the smallest changes necessary. Do not refactor unrelated code or overwrite other team members' security controls. Do not hard-code secrets.
+
+Acceptance criteria:
+
+1. Every state-changing request, including cart, checkout, reviews, password change, order cancellation, staff and admin actions, requires a valid per-session CSRF token using Flask-WTF CSRFProtect.
+2. Missing or invalid tokens return HTTP 400 and no data is changed.
+3. Logout must use POST with a valid CSRF token instead of a GET link.
+4. The session cookie uses SameSite=Lax as defence in depth.
+5. Add Flask-WTF to requirements.txt.
+6. Review all POST forms and state-changing routes to ensure complete coverage.
+
+Provide:
+- A short implementation summary.
+- Full updated contents of every changed file with its path.
+- Exact installation and execution instructions.
+- Numbered security claims corresponding to the acceptance criteria, identifying relevant files and functions.
+- Known limitations.
+
+Use the attached source code as the basis for implementation.

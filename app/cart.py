@@ -49,7 +49,16 @@ def _set_quantity(product_id, *, add):
 def add(product_id):
     if _set_quantity(product_id, add=True):
         flash("Added to cart.")
-    return redirect(request.referrer or url_for("cart.view"))
+
+    # -------- SEC-06: Open redirect remediation --------
+
+    # Do not trust the HTTP Referer header because it can
+    # contain an attacker-controlled external URL.
+
+    # Redirect only to a trusted internal application route.
+    return redirect(url_for("cart.view"))
+
+    # -------- End of SEC-06 remediation --------
 
 
 @bp.route("/update/<int:product_id>", methods=("POST",))

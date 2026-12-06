@@ -1,0 +1,37 @@
+SEC 06
+
+You are helping implement security controls in an existing Flask 3 and SQLite online store using Python, parameterised SQL, Jinja2 and Bootstrap.
+
+Implement ONLY SEC-06 Input and Output Security.
+
+Preserve all existing functionality, CSRF protection and other team members' security controls. Make the smallest necessary changes. Do not introduce unrelated dependencies or hard-coded secrets.
+
+Acceptance criteria:
+
+1. All SQL queries must use parameters. No user-controlled input may be concatenated into SQL strings, including search queries.
+
+2. Implement server-side input validation:
+- Username: 3–30 characters, letters, digits and underscores only.
+- Email: valid email format.
+- Review comment: 1–1000 characters.
+- Product name: 1–100 characters.
+- Description: maximum 2000 characters.
+- Category: maximum 50 characters.
+- Shipping address: 1–300 characters.
+- Rating: integer between 1 and 5.
+- Price: finite numeric value greater than or equal to zero.
+
+3. Invalid input must be rejected with a clear error message, no database changes and no HTTP 500 errors.
+
+4. All user-supplied text, including reviews, search terms, names and addresses, must be rendered safely using context-appropriate output encoding. Do not use Jinja2 |safe on user-controlled data. Script payloads must display as plain text.
+
+5. Review both creation and editing operations to ensure validation cannot be bypassed.
+
+Provide:
+- Implementation summary.
+- Full updated contents of each changed file with its path.
+- Exact execution instructions.
+- Numbered security claims corresponding to each acceptance criterion, including file and function references.
+- Known limitations.
+
+Use the attached application source code as the basis for implementation.
