@@ -1,4 +1,5 @@
 import os
+import re
 import time
 
 import pytest
@@ -30,8 +31,28 @@ def clock(monkeypatch):
     return t
 
 
+TOKEN_RE = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
+
+
+def tok(c, **kw):
+    """SEC-05: fetch a valid CSRF token for this client's session."""
+    m = TOKEN_RE.search(c.get("/auth/login", **kw).get_data(as_text=True))
+    assert m, "no CSRF token on the login page"
+    return m.group(1)
+
+
+def post(c, url, data, **kw):
+    data = dict(data, csrf_token=tok(c, **kw))
+    return c.post(url, data=data, **kw)
+
+
+def strip_token(html):
+    """CSRF tokens differ on every page render, so ignore them when comparing pages."""
+    return TOKEN_RE.sub('name="csrf_token" value=""', html)
+
+
 def login(c, u, p, **kw):
-    return c.post("/auth/login" + kw.pop("qs", ""), data={"username": u, "password": p}, **kw)
+    return post(c, "/auth/login" + kw.pop("qs", ""), {"username": u, "password": p}, **kw)
 
 
 def logged_in(c):
@@ -63,7 +84,7 @@ def test_refuses_to_start_without_secret(monkeypatch):
 def test_seed_and_register_use_argon2id(app):
     assert user(app, "alice")["password_hash"].startswith("$argon2id$")
     c = app.test_client()
-    c.post("/auth/register", data={"username": "zed", "email": "z@t.test", "password": STRONG})
+    post(c, "/auth/register", {"username": "zed", "email": "z@t.test", "password": STRONG})
     h = user(app, "zed")["password_hash"]
     assert h.startswith("$argon2id$") and STRONG not in h
 
@@ -91,8 +112,8 @@ def test_legacy_hash_not_upgraded_on_failed_login(app):
 @pytest.mark.parametrize("pw", ["Short1!", "elevenchars", "password1234", "PASSWORD1234", "Football123456", "123456789012"])
 def test_register_rejects_weak(app, pw):
     c = app.test_client()
-    c.post("/auth/register", data={"username": "w", "email": "w@t.test", "password": pw})
-    assert user(app, "w") is None
+    post(c, "/auth/register", {"username": "weak_user", "email": "w@t.test", "password": pw})
+    assert user(app, "weak_user") is None
 
 
 def test_common_list_size():
@@ -103,10 +124,10 @@ def test_common_list_size():
 def test_password_change_policy_and_hash(app):
     c = app.test_client()
     login(c, "alice", "Alice123!")
-    c.post("/auth/account", data={"current_password": "Alice123!", "new_password": "short"})
-    c.post("/auth/account", data={"current_password": "Alice123!", "new_password": "qwertyuiop123"})
+    post(c, "/auth/account", {"current_password": "Alice123!", "new_password": "short"})
+    post(c, "/auth/account", {"current_password": "Alice123!", "new_password": "qwertyuiop123"})
     assert login(app.test_client(), "alice", "Alice123!").status_code == 302
-    c.post("/auth/account", data={"current_password": "Alice123!", "new_password": STRONG})
+    post(c, "/auth/account", {"current_password": "Alice123!", "new_password": STRONG})
     assert user(app, "alice")["password_hash"].startswith("$argon2id$")
     assert login(app.test_client(), "alice", STRONG).status_code == 302
 
@@ -114,14 +135,14 @@ def test_password_change_policy_and_hash(app):
 # ---------------- SEC-01 lockout ----------------
 def test_lockout_and_same_message(app, clock):
     c = app.test_client()
-    unknown = login(c, "nobody", "x").get_data(as_text=True)
+    unknown = strip_token(login(c, "nobody", "x").get_data(as_text=True))
     wrong = None
     for _ in range(5):
-        wrong = login(c, "alice", "bad").get_data(as_text=True)
+        wrong = strip_token(login(c, "alice", "bad").get_data(as_text=True))
     assert user(app, "alice")["locked_until"] is not None
     r = login(c, "alice", "Alice123!")
     assert r.status_code == 200
-    locked = r.get_data(as_text=True)
+    locked = strip_token(r.get_data(as_text=True))
     msg = auth_mod.LOGIN_FAILED_MESSAGE
     assert msg in unknown and msg in wrong and msg in locked
     assert unknown == wrong == locked
@@ -222,7 +243,7 @@ def test_logout_invalidates_copied_cookie(app):
     login(c, "alice", "Alice123!")
     stolen = copy_client(app, c)
     assert logged_in(stolen)
-    c.get("/auth/logout")
+    post(c, "/auth/logout", {})
     assert not logged_in(stolen)
 
 
@@ -232,7 +253,7 @@ def test_password_change_invalidates_old_cookie(app):
     stolen = copy_client(app, c)
     other = app.test_client()
     login(other, "alice", "Alice123!")
-    c.post("/auth/account", data={"current_password": "Alice123!", "new_password": STRONG})
+    post(c, "/auth/account", {"current_password": "Alice123!", "new_password": STRONG})
     assert not logged_in(stolen)
     assert not logged_in(other)
     assert logged_in(c)
@@ -245,9 +266,9 @@ def test_admin_disable_kills_session(app):
     login(c, "alice", "Alice123!")
     assert logged_in(c)
     alice_id = user(app, "alice")["id"]
-    a.post(f"/admin/users/{alice_id}/toggle")
+    post(a, f"/admin/users/{alice_id}/toggle", {})
     assert not logged_in(c)
-    a.post(f"/admin/users/{alice_id}/toggle")  # re-enable: old cookie still dead
+    post(a, f"/admin/users/{alice_id}/toggle", {})  # re-enable: old cookie still dead
     assert not logged_in(c)
     assert login(app.test_client(), "alice", "Alice123!").status_code == 302
 
