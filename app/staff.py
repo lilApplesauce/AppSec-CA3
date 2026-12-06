@@ -2,10 +2,17 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for,
 from .auth import role_required
 from .audit import audit
 from .db import get_db
+from .orders import restock_order
 
 bp = Blueprint("staff", __name__, url_prefix="/staff")
 
-ORDER_STATUSES = ["pending", "paid", "shipped", "delivered", "cancelled"]
+ORDER_TRANSITIONS = {
+    "pending": ("cancelled",),
+    "paid": ("shipped", "cancelled"),
+    "shipped": ("delivered",),
+}
+
+SQLITE_MAX_INTEGER = 2**63 - 1
 
 
 @bp.route("/products")
@@ -29,8 +36,10 @@ def _form_product():
 def new_product():
     if request.method == "POST":
         name, description, category, price, stock = _form_product()
-        if not name or price is None or stock is None:
-            flash("Name, price and stock are required.")
+        if not name or price is None:
+            flash("Name and price are required.")
+        elif stock is None or not 0 <= stock <= SQLITE_MAX_INTEGER:
+            flash("Stock must be a non-negative integer within the supported range.")
         else:
             db = get_db()
             db.execute(
@@ -52,8 +61,10 @@ def edit_product(product_id):
         abort(404)
     if request.method == "POST":
         name, description, category, price, stock = _form_product()
-        if not name or price is None or stock is None:
-            flash("Name, price and stock are required.")
+        if not name or price is None:
+            flash("Name and price are required.")
+        elif stock is None or not 0 <= stock <= SQLITE_MAX_INTEGER:
+            flash("Stock must be a non-negative integer within the supported range.")
         else:
             db.execute(
                 "UPDATE products SET name = ?, description = ?, category = ?, price_cents = ?, stock = ? WHERE id = ?",
@@ -88,7 +99,7 @@ def orders():
     rows = get_db().execute(
         "SELECT o.*, u.username FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC, o.id DESC"
     ).fetchall()
-    return render_template("staff/orders.html", orders=rows, statuses=ORDER_STATUSES)
+    return render_template("staff/orders.html", orders=rows, transitions=ORDER_TRANSITIONS)
 
 
 @bp.route("/orders/<int:order_id>/status", methods=("POST",))
@@ -96,9 +107,17 @@ def orders():
 def update_status(order_id):
     status = request.form.get("status")
     db = get_db()
-    changed = db.execute("UPDATE orders SET status = ? WHERE id = ? AND status <> ?", (status, order_id, status))
-    if changed.rowcount:
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        order = db.execute("SELECT status FROM orders WHERE id = ?", (order_id,)).fetchone()
+        if order is None:
+            abort(404)
+        if status not in ORDER_TRANSITIONS.get(order["status"], ()):
+            flash("That order status transition is not permitted.")
+            return redirect(url_for("staff.orders"))
+        db.execute("UPDATE orders SET status = ? WHERE id = ?", (status, order_id))
+        if status == "cancelled":
+            restock_order(db, order_id)
         audit("order_cancelled" if status == "cancelled" else "order_status_changed", order_id)
-    db.commit()
     flash(f"Order #{order_id} updated to {status}.")
     return redirect(url_for("staff.orders"))

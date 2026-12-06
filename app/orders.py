@@ -36,18 +36,25 @@ def detail(order_id):
     return render_template("order_detail.html", order=order, items=items)
 
 
+def restock_order(db, order_id):
+    for item in db.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,)):
+        db.execute(
+            "UPDATE products SET stock = stock + ? WHERE id = ?", (item["quantity"], item["product_id"])
+        )
+
+
 @bp.route("/<int:order_id>/cancel", methods=("POST",))
 @login_required
 def cancel(order_id):
-    order = _get_order(order_id)
-    if order["status"] not in ("pending", "paid"):
-        flash("This order can no longer be cancelled.")
-        return redirect(url_for("orders.detail", order_id=order_id))
     db = get_db()
-    for it in db.execute("SELECT * FROM order_items WHERE order_id = ?", (order_id,)).fetchall():
-        db.execute("UPDATE products SET stock = stock + ? WHERE id = ?", (it["quantity"], it["product_id"]))
-    db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
-    audit("order_cancelled", order_id)
-    db.commit()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        order = _get_order(order_id)
+        if order["status"] not in ("pending", "paid"):
+            flash("This order can no longer be cancelled.")
+            return redirect(url_for("orders.detail", order_id=order_id))
+        restock_order(db, order_id)
+        db.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
+        audit("order_cancelled", order_id)
     flash("Order cancelled.")
     return redirect(url_for("orders.detail", order_id=order_id))
