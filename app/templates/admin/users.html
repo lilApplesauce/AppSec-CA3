@@ -11,6 +11,9 @@
           <select class="form-select form-select-sm" name="role">
             {% for r in roles %}<option {% if r == u['role'] %}selected{% endif %}>{{ r }}</option>{% endfor %}
           </select>
+          <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
           <button class="btn btn-sm btn-outline-primary">Save</button>
         </form>
         {% else %}
@@ -21,6 +24,9 @@
       <td>
         {% if u['id'] != g.user['id'] %}
         <form method="post" action="{{ url_for('admin.toggle_active', user_id=u['id']) }}">
+          <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
           <button class="btn btn-sm btn-outline-warning">{{ 'Disable' if u['is_active'] else 'Enable' }}</button>
         </form>
         {% endif %}

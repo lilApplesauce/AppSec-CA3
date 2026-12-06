@@ -78,8 +78,9 @@ def checkout():
         return render_template("checkout.html", items=items, total=total)
 
     address = request.form.get("shipping_address", "").strip()
-    if not address:
-        flash("Shipping address is required.")
+    # SEC-06: shipping address must be 1-300 characters.
+    if not 1 <= len(address) <= 300:
+        flash("Shipping address must contain between 1 and 300 characters.")
         items, total = _cart_items()
         return render_template("checkout.html", items=items, total=total)
 

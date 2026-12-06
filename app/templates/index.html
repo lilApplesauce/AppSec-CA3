@@ -21,6 +21,9 @@
       <p class="fw-bold">{{ p['price_cents']|money }}</p>
       <form method="post" action="{{ url_for('cart.add', product_id=p['id']) }}">
         <input type="hidden" name="quantity" value="1">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
         <button class="btn btn-sm btn-success" {% if p['stock'] <= 0 %}disabled{% endif %}>Add to cart</button>
       </form>
     </div></div>

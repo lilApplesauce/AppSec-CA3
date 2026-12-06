@@ -3,11 +3,15 @@ from datetime import timedelta
 
 from dotenv import load_dotenv
 from flask import Flask, render_template
+# SEC-05: CSRF protection on every state-changing request.
+from flask_wtf.csrf import CSRFProtect
 
 
 def _env_flag(name):
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
+csrf = CSRFProtect()
+# ----------------------------------------------------------------------------------------
 
 def create_app(test_config=None):
     # SEC-02: SECRET_KEY must come from the environment (or a git-ignored .env file).
@@ -37,6 +41,11 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+#----------------------------csrf v1 remediation
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    csrf.init_app(app)
+ #------------------------------------------------
+    
 
     os.makedirs(app.instance_path, exist_ok=True)
 

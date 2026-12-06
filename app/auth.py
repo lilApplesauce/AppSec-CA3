@@ -1,3 +1,5 @@
+# SEC-06: Import regular expressions for input validation
+import re
 import functools
 import time
 from urllib.parse import urlsplit
@@ -167,9 +169,17 @@ def register():
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
         error = None
-        if not username or not email or not password:
-            error = "All fields are required."
+
+        # SEC-06: username must be 3-30 letters, numbers or underscores.
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,30}", username):
+            error = "Username must contain 3-30 letters, numbers or underscores."
+        # SEC-06: basic email format check.
+        elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            error = "Please enter a valid email address."
+        elif not password:
+            error = "Password is required."
         else:
+            # SEC-01: password length and common-password policy.
             error = validate_new_password(password)
         if error is None:
             db = get_db()
@@ -238,8 +248,8 @@ def login():
         return redirect(next_url)
     return render_template("login.html")
 
-
-@bp.route("/logout")
+# Secure logout by owner c change if owner a already done so --------------------------
+@bp.route("/logout", methods=("POST",))
 def logout():
     if g.user is not None:
         _bump_session_version(g.user["id"])

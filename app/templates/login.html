@@ -3,6 +3,8 @@
 <div class="col-md-4">
 <h2>Log in</h2>
 <form method="post">
+  <!-- SEC-05: CSRF token -->
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input class="form-control mb-2" name="username" placeholder="Username" autocomplete="username">
   <input class="form-control mb-2" type="password" name="password" placeholder="Password" autocomplete="current-password">
   <button class="btn btn-primary">Log in</button>

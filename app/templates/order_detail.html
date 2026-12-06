@@ -12,6 +12,9 @@
 <p class="fw-bold">Total: {{ order['total_cents']|money }}</p>
 {% if g.user and g.user['role'] == 'customer' and order['user_id'] == g.user['id'] and order['status'] in ('pending', 'paid') %}
 <form method="post" action="{{ url_for('orders.cancel', order_id=order['id']) }}">
+  <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
   <button class="btn btn-outline-danger">Cancel order</button>
 </form>
 {% endif %}

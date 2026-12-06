@@ -10,6 +10,9 @@
       <td class="d-flex gap-2">
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('staff.edit_product', product_id=p['id']) }}">Edit</a>
         <form method="post" action="{{ url_for('staff.delete_product', product_id=p['id']) }}">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
           <button class="btn btn-sm btn-outline-danger">Delete</button>
         </form>
       </td></tr>

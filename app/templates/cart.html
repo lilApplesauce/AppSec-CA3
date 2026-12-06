@@ -11,12 +11,18 @@
     <td>
       <form class="d-flex gap-2" method="post" action="{{ url_for('cart.update', product_id=it.product['id']) }}">
         <input class="form-control form-control-sm" style="width:80px" type="number" name="quantity" value="{{ it.quantity }}">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
         <button class="btn btn-sm btn-outline-secondary">Update</button>
       </form>
     </td>
     <td>{{ it.line_total|money }}</td>
     <td>
       <form method="post" action="{{ url_for('cart.remove', product_id=it.product['id']) }}">
+        <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
         <button class="btn btn-sm btn-outline-danger">Remove</button>
       </form>
     </td>

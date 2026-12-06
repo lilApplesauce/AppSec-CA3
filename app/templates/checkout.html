@@ -7,6 +7,9 @@
   <label class="form-label">Shipping address</label>
   <textarea class="form-control mb-3" name="shipping_address" rows="3"></textarea>
   <p class="text-muted small">Payment is simulated. Do not enter real card details.</p>
+  <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
   <button class="btn btn-success">Place order and pay</button>
 </form>
 {% endblock %}

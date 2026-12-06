@@ -14,6 +14,9 @@
           <select class="form-select form-select-sm" name="status">
             {% for status in next_statuses %}<option value="{{ status }}">{{ status }}</option>{% endfor %}
           </select>
+          <!-- SEC-05: CSRF remediation------------------------------------------------ -->
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!------------------------------------------------------------------------------ -->
           <button class="btn btn-sm btn-outline-primary">Update</button>
         </form>
         {% endif %}

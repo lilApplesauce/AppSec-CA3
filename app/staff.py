@@ -1,3 +1,6 @@
+# SEC-06: Used to reject invalid numeric prices such as NaN and infinity.
+import math
+#-------------------------------------------------------------------------
 from flask import Blueprint, flash, redirect, render_template, request, url_for, abort
 from .auth import role_required
 from .audit import audit
@@ -30,14 +33,55 @@ def _form_product():
     stock = request.form.get("stock", type=int)
     return name, description, category, price, stock
 
+# -------- SEC-06: Input validation remediation --------
+
+def _validate_product(name, description, category, price):
+    """
+    Validate product information on the server before
+    inserting or updating records in the database.
+
+    Returns an error message if validation fails.
+    Returns None if all inputs are valid.
+    """
+
+    # Product name must contain between 1 and 100 characters.
+    if not 1 <= len(name) <= 100:
+        return "Product name must contain between 1 and 100 characters."
+
+    # Product description must not exceed 2000 characters.
+    if len(description) > 2000:
+        return "Description cannot exceed 2000 characters."
+
+    # Product category must not exceed 50 characters.
+    if len(category) > 50:
+        return "Category cannot exceed 50 characters."
+
+    # Reject missing, non-numeric, negative and non-finite prices.
+    if price is None or not math.isfinite(price) or price < 0:
+        return "Price must be a valid non-negative number."
+
+    # Prevent overflow when converting euros into integer cents.
+    cents = price * 100
+
+    if not math.isfinite(cents) or round(cents) > 9223372036854775807:
+        return "Price exceeds the supported database limit."
+
+    # All validation checks have passed.
+    return None
+
+# -------- End of SEC-06 remediation --------
+
 
 @bp.route("/products/new", methods=("GET", "POST"))
 @role_required("staff", "admin")
 def new_product():
     if request.method == "POST":
         name, description, category, price, stock = _form_product()
-        if not name or price is None:
-            flash("Name and price are required.")
+        # SEC-06: validate every product field on the server.
+        error = _validate_product(name, description, category, price)
+        if error:
+            flash(error)
+        # SEC-07: stock must be a non-negative integer.
         elif stock is None or not 0 <= stock <= SQLITE_MAX_INTEGER:
             flash("Stock must be a non-negative integer within the supported range.")
         else:
@@ -56,13 +100,22 @@ def new_product():
 @role_required("staff", "admin")
 def edit_product(product_id):
     db = get_db()
-    product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+
+    product = db.execute(
+        "SELECT * FROM products WHERE id = ?",
+        (product_id,)
+    ).fetchone()
+
     if product is None:
         abort(404)
+
     if request.method == "POST":
         name, description, category, price, stock = _form_product()
-        if not name or price is None:
-            flash("Name and price are required.")
+        # SEC-06: validate every product field on the server.
+        error = _validate_product(name, description, category, price)
+        if error:
+            flash(error)
+        # SEC-07: stock must be a non-negative integer.
         elif stock is None or not 0 <= stock <= SQLITE_MAX_INTEGER:
             flash("Stock must be a non-negative integer within the supported range.")
         else:
@@ -72,7 +125,9 @@ def edit_product(product_id):
             )
             db.commit()
             flash("Product updated.")
+
             return redirect(url_for("staff.products"))
+
     return render_template("staff/product_form.html", product=product)
 
 
