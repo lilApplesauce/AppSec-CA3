@@ -7,6 +7,7 @@ from werkzeug.security import generate_password_hash
 
 os.environ["SECRET_KEY"] = "test-" + "x" * 40
 
+import app as app_pkg  # noqa: E402
 from app import create_app  # noqa: E402
 from app import auth as auth_mod  # noqa: E402
 from app.db import get_db, init_db  # noqa: E402
@@ -72,6 +73,9 @@ def copy_client(app, c):
 
 # ---------------- SEC-02 secret key ----------------
 def test_refuses_to_start_without_secret(monkeypatch):
+    # Stop create_app() from reloading SECRET_KEY out of a developer's .env file,
+    # so this test checks the code path, not whatever .env happens to exist.
+    monkeypatch.setattr(app_pkg, "load_dotenv", lambda *a, **k: False)
     monkeypatch.delenv("SECRET_KEY")
     with pytest.raises(RuntimeError):
         create_app()
@@ -174,6 +178,104 @@ def test_success_resets_counter(app, clock):
     assert user(app, "alice")["locked_until"] is None
     login(app.test_client(), "alice", "bad")
     assert user(app, "alice")["locked_until"] is not None
+
+
+# ---------------- SEC-01 lockout on /auth/account (bypass regression) ----------------
+def failed_count(app, name):
+    with app.app_context():
+        return get_db().execute(
+            "SELECT COUNT(*) FROM failed_logins f JOIN users u ON u.id = f.user_id WHERE u.username=?",
+            (name,)).fetchone()[0]
+
+
+def lockout_events(app, name):
+    with app.app_context():
+        return get_db().execute(
+            "SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.target "
+            "WHERE a.action='account_lockout' AND u.username=?", (name,)).fetchone()[0]
+
+
+def change_pw(c, current, new=STRONG):
+    return post(c, "/auth/account", {"current_password": current, "new_password": new})
+
+
+def test_account_wrong_current_password_locks_and_logs_out(app, clock):
+    c = app.test_client()
+    login(c, "alice", "Alice123!")
+    stolen = copy_client(app, c)
+    old_hash = user(app, "alice")["password_hash"]
+    for i in range(4):
+        r = change_pw(c, "bad")
+        assert r.status_code == 200
+        assert logged_in(c) and user(app, "alice")["locked_until"] is None
+        assert failed_count(app, "alice") == i + 1
+    r = change_pw(c, "bad")  # 5th failure
+    assert r.status_code == 302 and r.headers["Location"] == "/auth/login"
+    assert user(app, "alice")["locked_until"] is not None
+    assert lockout_events(app, "alice") == 1
+    assert auth_mod.LOGIN_FAILED_MESSAGE in c.get("/auth/login").get_data(as_text=True)
+    assert not logged_in(c)
+    assert not logged_in(stolen)  # session_version bumped: copied cookies die too
+    assert user(app, "alice")["password_hash"] == old_hash
+    # The real password does not work at the login form until the lock expires.
+    assert login(app.test_client(), "alice", "Alice123!").status_code == 200
+    clock[0] += 15 * 60 + 1
+    assert login(app.test_client(), "alice", "Alice123!").status_code == 302
+
+
+def test_account_and_login_failures_share_one_counter(app, clock):
+    c = app.test_client()
+    login(c, "alice", "Alice123!")
+    for _ in range(3):
+        login(app.test_client(), "alice", "bad")
+    change_pw(c, "bad")
+    assert logged_in(c) and user(app, "alice")["locked_until"] is None
+    assert change_pw(c, "bad").status_code == 302
+    assert user(app, "alice")["locked_until"] is not None
+    assert not logged_in(c)
+
+
+def test_locked_account_cannot_change_password(app, clock, monkeypatch):
+    c = app.test_client()
+    login(c, "alice", "Alice123!")
+    stolen = copy_client(app, c)
+    for _ in range(5):  # lock via the login form from elsewhere
+        login(app.test_client(), "alice", "bad")
+    assert user(app, "alice")["locked_until"] is not None
+    old_hash = user(app, "alice")["password_hash"]
+
+    def must_not_be_called(*a, **k):
+        raise AssertionError("password checked while account locked")
+    monkeypatch.setattr(auth_mod, "verify_password", must_not_be_called)
+
+    r = change_pw(stolen, "Alice123!")  # correct current password
+    assert r.status_code == 302 and r.headers["Location"] == "/auth/login"
+    assert user(app, "alice")["password_hash"] == old_hash
+    assert failed_count(app, "alice") == 0  # a locked attempt is not counted
+    assert not logged_in(stolen) and not logged_in(c)
+
+
+def test_account_success_resets_counter(app, clock):
+    c = app.test_client()
+    login(c, "alice", "Alice123!")
+    for _ in range(4):
+        change_pw(c, "bad")
+    assert failed_count(app, "alice") == 4
+    r = change_pw(c, "Alice123!")
+    assert r.status_code == 302 and r.headers["Location"] == "/auth/account"
+    assert failed_count(app, "alice") == 0 and logged_in(c)
+    for _ in range(4):
+        change_pw(c, "bad", "Another-Strong-Pass-77")
+    assert user(app, "alice")["locked_until"] is None and logged_in(c)
+
+
+def test_account_csrf_still_enforced(app):
+    app.config["WTF_CSRF_ENABLED"] = True
+    c = app.test_client()
+    login(c, "alice", "Alice123!")
+    r = c.post("/auth/account", data={"current_password": "bad", "new_password": STRONG})
+    assert r.status_code == 400
+    assert failed_count(app, "alice") == 0
 
 
 def test_disabled_same_message(app):

@@ -257,14 +257,39 @@ def logout():
     return redirect(url_for("shop.index"))
 
 
+def _is_locked(db, user_id, now):
+    row = db.execute("SELECT locked_until FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row is not None and row["locked_until"] is not None and row["locked_until"] > now
+
+
+def _end_locked_session(user_id):
+    """SEC-01: the account is locked, so revoke every session and send to login."""
+    _bump_session_version(user_id)  # also commits any pending failure / audit rows
+    session.clear()
+    flash(LOGIN_FAILED_MESSAGE)
+    return redirect(url_for("auth.login"))
+
+
 @bp.route("/account", methods=("GET", "POST"))
 @login_required
 def account():
     if request.method == "POST":
+        db = get_db()
+        now = _now()
+        user_id = g.user["id"]
+        # SEC-01: a locked account may not check or change its password.
+        if _is_locked(db, user_id, now):
+            return _end_locked_session(user_id)
+
         current = request.form.get("current_password", "")
         new = request.form.get("new_password", "")
         error = None
         if not verify_password(g.user["password_hash"], current):
+            # SEC-01: counts towards the same 5-in-15-minutes lockout as /auth/login.
+            _record_failure(db, user_id, now)
+            db.commit()
+            if _is_locked(db, user_id, now):
+                return _end_locked_session(user_id)
             error = "Current password is incorrect."
         elif not new:
             error = "New password is required."
@@ -273,9 +298,10 @@ def account():
         if error:
             flash(error)
         else:
-            db = get_db()
             db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
-                       (hash_password(new), g.user["id"]))
+                       (hash_password(new), user_id))
+            # SEC-01: a successful change clears the failure counter.
+            _reset_failures(db, user_id)
             db.commit()
             # Kill every existing session (including copies of this cookie),
             # then issue this browser a fresh session at the new version.
