@@ -57,7 +57,7 @@ def create_app(test_config=None):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' https://cdn.jsdelivr.net; "
             "script-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; "
-            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
